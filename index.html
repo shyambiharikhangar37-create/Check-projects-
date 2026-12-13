@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Pro DSLR Camera + Video & Flash</title>
+<title>Pro DSLR Camera + AI Background Blur</title>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
   html, body {
@@ -180,7 +181,7 @@
 
 <div class="camera-container">
   <div id="statusBox">
-    <div id="statusText">⚡ कैमरा लोड हो रहा है...</div>
+    <div id="statusText">⚡ कैमरा और AI ब्लर लोड हो रहा है...</div>
     <button id="retryBtn">🔄 कैमरा दोबारा चालू करें</button>
   </div>
   <div id="recTimer">🔴 00:00</div>
@@ -197,8 +198,8 @@
 
 <div class="controls-panel">
   <div class="slider-group">
-    <div class="slider-header"><span>DSLR ब्लर:</span><span id="blurVal">10</span></div>
-    <input type="range" id="blurSlider" min="0" max="25" value="10">
+    <div class="slider-header"><span>DSLR बैकग्राउंड ब्लर:</span><span id="blurVal">12</span></div>
+    <input type="range" id="blurSlider" min="0" max="25" value="12">
   </div>
   <div class="slider-group">
     <div class="slider-header"><span>रंग (Saturation):</span><span id="satVal">135</span></div>
@@ -249,6 +250,12 @@ const satSlider = document.getElementById('satSlider');
 const sharpSlider = document.getElementById('sharpSlider');
 const tempSlider = document.getElementById('tempSlider');
 
+// ऑफस्क्रीन कैनवास (स्मूथ मास्क और साफ़ व्यक्ति को अलग करने के लिए)
+const personCanvas = document.createElement('canvas');
+const personCtx = personCanvas.getContext('2d');
+const maskCanvas = document.createElement('canvas');
+const maskCtx = maskCanvas.getContext('2d');
+
 let currentStream = null;
 let facingMode = 'environment';
 let flashOn = false;
@@ -258,18 +265,42 @@ let isRecording = false;
 let timerInterval = null;
 let seconds = 0;
 
+let selfieSegmentation = null;
+let latestMask = null;
+let isSegmenting = false;
+let aiReady = false;
+
+// MediaPipe AI बैकग्राउंड सेगमेंटेशन सेटअप
+function initAI() {
+  if (typeof SelfieSegmentation !== 'undefined') {
+    selfieSegmentation = new SelfieSegmentation({
+      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+    });
+    selfieSegmentation.setOptions({
+      modelSelection: 1, // 1 = तेज़ मोबाइल मॉडल
+      selfieMode: false
+    });
+    selfieSegmentation.onResults((results) => {
+      latestMask = results.segmentationMask;
+      aiReady = true;
+      isSegmenting = false;
+    });
+  }
+}
+
 async function startCamera() {
   if (currentStream) {
     currentStream.getTracks().forEach(track => track.stop());
   }
   flashOn = false;
+  latestMask = null;
   updateFlashUI();
   statusBox.style.display = 'block';
   retryBtn.style.display = 'none';
   statusText.innerText = '⚡ कैमरा लोड हो रहा है...';
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    statusText.innerHTML = '❌ यह ब्राउज़र सीधे लोकल फ़ाइल (content://) से कैमरा ब्लॉक कर रहा है।<br><small>कृपया इसे Acode ऐप या https:// लिंक पर चलाएं।</small>';
+    statusText.innerHTML = '❌ ब्राउज़र लोकल फ़ाइल से कैमरा ब्लॉक कर रहा है।<br><small>कृपया इसे Acode ऐप या https:// लिंक पर चलाएं।</small>';
     retryBtn.style.display = 'inline-block';
     return;
   }
@@ -283,8 +314,7 @@ async function startCamera() {
     video.srcObject = currentStream;
     
     video.onloadedmetadata = () => {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
+      setupCanvases();
       statusBox.style.display = 'none';
       requestAnimationFrame(renderLoop);
     };
@@ -293,8 +323,7 @@ async function startCamera() {
       currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } });
       video.srcObject = currentStream;
       video.onloadedmetadata = () => {
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
+        setupCanvases();
         statusBox.style.display = 'none';
         requestAnimationFrame(renderLoop);
       };
@@ -303,6 +332,15 @@ async function startCamera() {
       retryBtn.style.display = 'inline-block';
     }
   }
+}
+
+function setupCanvases() {
+  canvas.width = video.videoWidth;
+  canvas.height = video.videoHeight;
+  personCanvas.width = video.videoWidth;
+  personCanvas.height = video.videoHeight;
+  maskCanvas.width = video.videoWidth;
+  maskCanvas.height = video.videoHeight;
 }
 
 retryBtn.addEventListener('click', startCamera);
@@ -354,7 +392,7 @@ function updateLabels() {
 [blurSlider, satSlider, sharpSlider, tempSlider].forEach(el => el.addEventListener('input', updateLabels));
 
 resetBtn.addEventListener('click', () => {
-  blurSlider.value = 10;
+  blurSlider.value = 12;
   satSlider.value = 135;
   sharpSlider.value = 25;
   tempSlider.value = 10;
@@ -365,24 +403,69 @@ function renderLoop() {
   if (video.readyState === video.HAVE_ENOUGH_DATA) {
     const w = canvas.width;
     const h = canvas.height;
-    const blur = blurSlider.value;
+    const blur = parseInt(blurSlider.value);
     const sat = satSlider.value;
     const temp = parseInt(tempSlider.value);
 
-    ctx.save();
-    if (blur > 0) {
-      ctx.filter = `blur(${blur}px) saturate(${sat}%) url(#sharpFilter)`;
-      ctx.drawImage(video, 0, 0, w, h);
-
-      ctx.beginPath();
-      ctx.ellipse(w / 2, h / 2, w * 0.32, h * 0.40, 0, 0, Math.PI * 2);
-      ctx.clip();
+    // जब ब्लर चालू हो तो AI से व्यक्ति और बैकग्राउंड अलग करें
+    if (blur > 0 && selfieSegmentation && !isSegmenting) {
+      isSegmenting = true;
+      selfieSegmentation.send({ image: video }).catch(() => { isSegmenting = false; });
     }
 
-    ctx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
-    ctx.drawImage(video, 0, 0, w, h);
+    ctx.save();
+    if (blur > 0 && latestMask) {
+      // 1. पहले पूरे बैकग्राउंड को ब्लर करके बनाएं
+      ctx.filter = `blur(${blur}px) saturate(${sat}%)`;
+      ctx.drawImage(video, 0, 0, w, h);
+      ctx.filter = 'none';
+
+      // 2. मास्क के किनारों को हल्का स्मूथ (Feather) करें ताकि कटा हुआ न लगे
+      maskCtx.clearRect(0, 0, w, h);
+      maskCtx.filter = 'blur(4px)';
+      maskCtx.drawImage(latestMask, 0, 0, w, h);
+      maskCtx.filter = 'none';
+
+      // 3. व्यक्ति (Subject) को साफ़ और शार्प काटकर अलग करें
+      personCtx.clearRect(0, 0, w, h);
+      personCtx.globalCompositeOperation = 'source-over';
+      personCtx.drawImage(maskCanvas, 0, 0, w, h);
+      personCtx.globalCompositeOperation = 'source-in';
+      personCtx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
+      personCtx.drawImage(video, 0, 0, w, h);
+      personCtx.filter = 'none';
+
+      // 4. ब्लर बैकग्राउंड के ऊपर साफ़ व्यक्ति को रखें
+      ctx.drawImage(personCanvas, 0, 0, w, h);
+    } else if (blur > 0 && !latestMask) {
+      // जब तक AI मॉडल पहली बार लोड हो रहा है, तब तक स्मूथ रेडियल विग्नेट ब्लर (बिना कटी लाइन के)
+      ctx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
+      ctx.drawImage(video, 0, 0, w, h);
+      ctx.filter = 'none';
+
+      personCtx.clearRect(0, 0, w, h);
+      personCtx.filter = `blur(${blur}px) saturate(${sat}%)`;
+      personCtx.drawImage(video, 0, 0, w, h);
+      personCtx.filter = 'none';
+
+      // बीच का हिस्सा पारदर्शी रखने वाला सॉफ्ट ग्रेडिएंट मास्क
+      personCtx.globalCompositeOperation = 'destination-out';
+      const grad = personCtx.createRadialGradient(w/2, h/2, Math.min(w,h)*0.22, w/2, h/2, Math.max(w,h)*0.55);
+      grad.addColorStop(0, 'rgba(0,0,0,1)');
+      grad.addColorStop(1, 'rgba(0,0,0,0)');
+      personCtx.fillStyle = grad;
+      personCtx.fillRect(0, 0, w, h);
+      personCtx.globalCompositeOperation = 'source-over';
+
+      ctx.drawImage(personCanvas, 0, 0, w, h);
+    } else {
+      // ब्लर 0 होने पर सामान्य साफ़ वीडियो
+      ctx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
+      ctx.drawImage(video, 0, 0, w, h);
+    }
     ctx.restore();
 
+    // चैनल रैंप (Warm / Cool टोन)
     if (temp !== 0) {
       ctx.fillStyle = temp > 0 
         ? `rgba(255, 160, 0, ${temp / 250})` 
@@ -465,6 +548,7 @@ function stopRecording() {
   }
 }
 
+initAI();
 updateLabels();
 startCamera();
 </script>
