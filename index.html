@@ -1,556 +1,308 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Pro DSLR Camera + AI Background Blur</title>
-<script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-  html, body {
-    background: #000;
-    color: #fff;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    height: 100vh;
-    height: 100dvh;
-    width: 100%;
-  }
-  
-  .camera-container {
-    position: relative;
-    flex: 1;
-    min-height: 0;
-    width: 100%;
-    overflow: hidden;
-    background: #111;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  video { display: none; }
-  canvas { width: 100%; height: 100%; object-fit: cover; }
-
-  #statusBox {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: rgba(0, 0, 0, 0.85);
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    padding: 16px 20px;
-    border-radius: 18px;
-    font-size: 14px;
-    z-index: 15;
-    text-align: center;
-    max-width: 85%;
-    line-height: 1.5;
-  }
-
-  #retryBtn {
-    display: none;
-    margin-top: 12px;
-    background: #00e5ff;
-    color: #000;
-    border: none;
-    padding: 8px 18px;
-    border-radius: 20px;
-    font-size: 13px;
-    font-weight: bold;
-    cursor: pointer;
-  }
-
-  .top-bar {
-    position: absolute;
-    top: 12px;
-    left: 12px;
-    right: 12px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 6px;
-    z-index: 20;
-  }
-  .top-btn {
-    background: rgba(0,0,0,0.65);
-    color: #fff;
-    border: 1px solid rgba(255,255,255,0.25);
-    padding: 7px 12px;
-    border-radius: 20px;
-    font-size: 12px;
-    cursor: pointer;
-    backdrop-filter: blur(5px);
-    transition: 0.2s;
-    white-space: nowrap;
-  }
-  .top-btn.active {
-    background: #ffc107;
-    color: #000;
-    font-weight: bold;
-    border-color: #ffc107;
-  }
-
-  #recTimer {
-    display: none;
-    position: absolute;
-    top: 54px;
-    left: 50%;
-    transform: translateX(-50%);
-    background: rgba(220, 38, 38, 0.9);
-    color: #fff;
-    padding: 4px 12px;
-    border-radius: 15px;
-    font-size: 12px;
-    font-weight: bold;
-    z-index: 20;
-    letter-spacing: 1px;
-  }
-
-  .controls-panel {
-    flex-shrink: 0;
-    background: rgba(15, 15, 15, 0.96);
-    padding: 10px 16px calc(14px + env(safe-area-inset-bottom));
-    border-top: 1px solid #222;
-    z-index: 20;
-  }
-  .slider-group { margin-bottom: 7px; }
-  .slider-header {
-    display: flex;
-    justify-content: space-between;
-    font-size: 11px;
-    color: #ccc;
-    margin-bottom: 2px;
-  }
-  input[type="range"] {
-    width: 100%;
-    accent-color: #00e5ff;
-    height: 4px;
-    background: #333;
-    border-radius: 5px;
-    display: block;
-  }
-
-  .shutter-bar {
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    gap: 36px;
-    margin-top: 10px;
-  }
-  
-  .photo-btn {
-    width: 58px;
-    height: 58px;
-    border-radius: 50%;
-    background: #fff;
-    border: 4px solid #888;
-    cursor: pointer;
-    transition: transform 0.1s;
-    flex-shrink: 0;
-  }
-  .photo-btn:active { transform: scale(0.9); }
-
-  .video-btn {
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.15);
-    border: 3px solid #fff;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    flex-shrink: 0;
-  }
-  .video-inner {
-    width: 22px;
-    height: 22px;
-    background: #ff2a2a;
-    border-radius: 50%;
-    transition: all 0.2s;
-  }
-  .video-btn.recording .video-inner {
-    width: 18px;
-    height: 18px;
-    border-radius: 4px;
-  }
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pro Cinematic DSLR Camera</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            background: #0a0a0a;
+            color: #fff;
+            font-family: sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        .camera-box {
+            position: relative;
+            width: 100%;
+            max-width: 450px;
+            height: 60vh;
+            background: #000;
+            overflow: hidden;
+        }
+        video, canvas {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            object-fit: cover;
+        }
+        canvas { display: none; }
+        .badge {
+            position: absolute;
+            top: 12px; left: 12px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            z-index: 10;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+        .action-bar {
+            width: 100%;
+            max-width: 450px;
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            padding: 10px 0;
+            background: #111;
+        }
+        .btn {
+            background: #222;
+            color: #fff;
+            border: 1px solid #444;
+            padding: 9px 15px;
+            border-radius: 25px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .shoot-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: #fff;
+            border: 4px solid #ff5722;
+            cursor: pointer;
+        }
+        .shoot-btn:active { transform: scale(0.92); }
+        .controls {
+            width: 94%;
+            max-width: 450px;
+            display: flex;
+            flex-direction: column;
+            gap: 7px;
+            padding: 6px 0 12px 0;
+            overflow-y: auto;
+        }
+        .row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+        }
+        input[type="range"] { width: 56%; accent-color: #ff5722; }
+    </style>
 </head>
 <body>
 
-<div class="camera-container">
-  <div id="statusBox">
-    <div id="statusText">⚡ कैमरा और AI ब्लर लोड हो रहा है...</div>
-    <button id="retryBtn">🔄 कैमरा दोबारा चालू करें</button>
-  </div>
-  <div id="recTimer">🔴 00:00</div>
+    <div class="camera-box">
+        <div class="badge" id="statusBadge">⚡ कैमरा लोड हो रहा है...</div>
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="canvas"></canvas>
+    </div>
 
-  <div class="top-bar">
-    <button class="top-btn" id="flashBtn">🔦 Flash: OFF</button>
-    <button class="top-btn" id="switchBtn">🔄 Rear Camera</button>
-    <button class="top-btn" id="resetBtn">↺ रीसेट</button>
-  </div>
+    <!-- शार्पनेस के लिए हिडन SVG फ़िल्टर -->
+    <svg width="0" height="0" style="position:absolute;">
+        <filter id="sharpFilter">
+            <feConvolveMatrix id="sharpMatrix" order="3" preserveAlpha="true" kernelMatrix="0 0 0 0 1 0 0 0 0"/>
+        </filter>
+    </svg>
 
-  <video id="video" playsinline autoplay muted></video>
-  <canvas id="canvas"></canvas>
-</div>
+    <div class="action-bar">
+        <button class="btn" id="switchBtn">🔄 Rear Camera</button>
+        <button class="shoot-btn" id="shootBtn" title="फोटो खींचें"></button>
+        <button class="btn" id="resetBtn">↺ रीसेट</button>
+    </div>
 
-<div class="controls-panel">
-  <div class="slider-group">
-    <div class="slider-header"><span>DSLR बैकग्राउंड ब्लर:</span><span id="blurVal">12</span></div>
-    <input type="range" id="blurSlider" min="0" max="25" value="12">
-  </div>
-  <div class="slider-group">
-    <div class="slider-header"><span>रंग (Saturation):</span><span id="satVal">135</span></div>
-    <input type="range" id="satSlider" min="50" max="200" value="135">
-  </div>
-  <div class="slider-group">
-    <div class="slider-header"><span>शार्पनेस (Sharpness):</span><span id="sharpVal">25</span></div>
-    <input type="range" id="sharpSlider" min="0" max="100" value="25">
-  </div>
-  <div class="slider-group">
-    <div class="slider-header"><span>चैनल रैंप (Warm/Cool):</span><span id="tempVal">10</span></div>
-    <input type="range" id="tempSlider" min="-50" max="50" value="10">
-  </div>
+    <div class="controls">
+        <div class="row">
+            <label>DSLR बोकेह (Blur):</label>
+            <input type="range" id="blurSlider" min="0" max="25" value="14">
+        </div>
+        <div class="row">
+            <label>वाइब्रेंस (Vibrant Color):</label>
+            <input type="range" id="colorSlider" min="100" max="180" value="145">
+        </div>
+        <div class="row">
+            <label>फेस स्मूथ और ग्लो:</label>
+            <input type="range" id="glowSlider" min="0" max="100" value="40">
+        </div>
+        <div class="row">
+            <label>शार्पनेस (Sharpness):</label>
+            <input type="range" id="sharpSlider" min="0" max="100" value="30">
+        </div>
+        <div class="row">
+            <label>वॉर्म टोन (Warmth):</label>
+            <input type="range" id="rampSlider" min="-40" max="40" value="15">
+        </div>
+    </div>
 
-  <div class="shutter-bar">
-    <button class="photo-btn" id="captureBtn" title="फोटो खींचें"></button>
-    <button class="video-btn" id="recordBtn" title="वीडियो रिकॉर्ड करें">
-      <div class="video-inner"></div>
-    </button>
-  </div>
-</div>
+    <!-- MediaPipe Selfie Segmentation लाइब्रेरी -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js" crossorigin="anonymous"></script>
 
-<svg style="display:none;">
-  <defs>
-    <filter id="sharpFilter">
-      <feConvolveMatrix id="sharpMatrix" order="3" preserveAlpha="true" kernelMatrix="0 -0.25 0 -0.25 2 -0.25 0 -0.25 0"/>
-    </filter>
-  </defs>
-</svg>
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const badge = document.getElementById('statusBadge');
 
-<script>
-const video = document.getElementById('video');
-const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
-const statusBox = document.getElementById('statusBox');
-const statusText = document.getElementById('statusText');
-const retryBtn = document.getElementById('retryBtn');
+        const blurSlider = document.getElementById('blurSlider');
+        const colorSlider = document.getElementById('colorSlider');
+        const glowSlider = document.getElementById('glowSlider');
+        const sharpSlider = document.getElementById('sharpSlider');
+        const rampSlider = document.getElementById('rampSlider');
+        const sharpMatrix = document.getElementById('sharpMatrix');
 
-const flashBtn = document.getElementById('flashBtn');
-const switchBtn = document.getElementById('switchBtn');
-const resetBtn = document.getElementById('resetBtn');
-const captureBtn = document.getElementById('captureBtn');
-const recordBtn = document.getElementById('recordBtn');
-const recTimer = document.getElementById('recTimer');
+        const switchBtn = document.getElementById('switchBtn');
+        const shootBtn = document.getElementById('shootBtn');
+        const resetBtn = document.getElementById('resetBtn');
 
-const blurSlider = document.getElementById('blurSlider');
-const satSlider = document.getElementById('satSlider');
-const sharpSlider = document.getElementById('sharpSlider');
-const tempSlider = document.getElementById('tempSlider');
+        // Offscreen कैनवास स्मूथ प्रोसेसिंग के लिए
+        const personCanvas = document.createElement('canvas');
+        const personCtx = personCanvas.getContext('2d');
 
-// ऑफस्क्रीन कैनवास (स्मूथ मास्क और साफ़ व्यक्ति को अलग करने के लिए)
-const personCanvas = document.createElement('canvas');
-const personCtx = personCanvas.getContext('2d');
-const maskCanvas = document.createElement('canvas');
-const maskCtx = maskCanvas.getContext('2d');
+        let currentFacing = 'user';
+        let currentStream = null;
+        let aiReady = false;
+        let segmenter = null;
 
-let currentStream = null;
-let facingMode = 'environment';
-let flashOn = false;
-let mediaRecorder = null;
-let recordedChunks = [];
-let isRecording = false;
-let timerInterval = null;
-let seconds = 0;
+        async function startCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+            try {
+                currentStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: currentFacing, width: { ideal: 720 }, height: { ideal: 1280 } },
+                    audio: false
+                });
+                video.srcObject = currentStream;
+                video.onloadedmetadata = () => {
+                    video.play();
+                    // वीडियो के असली अनुपात (Aspect Ratio) के हिसाब से कैनवास सेट करें
+                    canvas.width = video.videoWidth || 540;
+                    canvas.height = video.videoHeight || 720;
+                    personCanvas.width = canvas.width;
+                    personCanvas.height = canvas.height;
+                    
+                    if (!segmenter) initAI();
+                    processLoop();
+                };
+            } catch (err) {
+                badge.innerText = "❌ कैमरा अनुमति दें (HTTPS ज़रूरी)";
+            }
+        }
 
-let selfieSegmentation = null;
-let latestMask = null;
-let isSegmenting = false;
-let aiReady = false;
+        switchBtn.addEventListener('click', () => {
+            currentFacing = (currentFacing === 'user') ? 'environment' : 'user';
+            switchBtn.innerText = (currentFacing === 'user') ? '🔄 Rear Camera' : '🤳 Front Camera';
+            startCamera();
+        });
 
-// MediaPipe AI बैकग्राउंड सेगमेंटेशन सेटअप
-function initAI() {
-  if (typeof SelfieSegmentation !== 'undefined') {
-    selfieSegmentation = new SelfieSegmentation({
-      locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
-    });
-    selfieSegmentation.setOptions({
-      modelSelection: 1, // 1 = तेज़ मोबाइल मॉडल
-      selfieMode: false
-    });
-    selfieSegmentation.onResults((results) => {
-      latestMask = results.segmentationMask;
-      aiReady = true;
-      isSegmenting = false;
-    });
-  }
-}
+        function updateSharpness() {
+            const s = (sharpSlider.value / 100) * 1.2;
+            const center = 1 + 4 * s;
+            const side = -s;
+            sharpMatrix.setAttribute('kernelMatrix', `0 ${side} 0 ${side} ${center} ${side} 0 ${side} 0`);
+        }
+        sharpSlider.addEventListener('input', updateSharpness);
+        updateSharpness();
 
-async function startCamera() {
-  if (currentStream) {
-    currentStream.getTracks().forEach(track => track.stop());
-  }
-  flashOn = false;
-  latestMask = null;
-  updateFlashUI();
-  statusBox.style.display = 'block';
-  retryBtn.style.display = 'none';
-  statusText.innerText = '⚡ कैमरा लोड हो रहा है...';
+        resetBtn.addEventListener('click', () => {
+            blurSlider.value = 14;
+            colorSlider.value = 145;
+            glowSlider.value = 40;
+            sharpSlider.value = 30;
+            rampSlider.value = 15;
+            updateSharpness();
+        });
 
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    statusText.innerHTML = '❌ ब्राउज़र लोकल फ़ाइल से कैमरा ब्लॉक कर रहा है।<br><small>कृपया इसे Acode ऐप या https:// लिंक पर चलाएं।</small>';
-    retryBtn.style.display = 'inline-block';
-    return;
-  }
+        shootBtn.addEventListener('click', () => {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tCtx = tempCanvas.getContext('2d');
 
-  try {
-    const constraints = {
-      video: { facingMode: facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
-      audio: true
-    };
-    currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-    video.srcObject = currentStream;
-    
-    video.onloadedmetadata = () => {
-      setupCanvases();
-      statusBox.style.display = 'none';
-      requestAnimationFrame(renderLoop);
-    };
-  } catch (err) {
-    try {
-      currentStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: facingMode } });
-      video.srcObject = currentStream;
-      video.onloadedmetadata = () => {
-        setupCanvases();
-        statusBox.style.display = 'none';
-        requestAnimationFrame(renderLoop);
-      };
-    } catch (e) {
-      statusText.innerHTML = '❌ कैमरा परमिशन नहीं मिली!<br><small>फ़ाइल को Acode के Play बटन से या https:// होस्टिंग पर खोलें।</small>';
-      retryBtn.style.display = 'inline-block';
-    }
-  }
-}
+            if (aiReady) {
+                tCtx.drawImage(canvas, 0, 0);
+            } else {
+                tCtx.filter = getBaseFilter();
+                tCtx.drawImage(video, 0, 0, tempCanvas.width, tempCanvas.height);
+            }
 
-function setupCanvases() {
-  canvas.width = video.videoWidth;
-  canvas.height = video.videoHeight;
-  personCanvas.width = video.videoWidth;
-  personCanvas.height = video.videoHeight;
-  maskCanvas.width = video.videoWidth;
-  maskCanvas.height = video.videoHeight;
-}
+            const link = document.createElement('a');
+            link.download = `DSLR_Pro_${Date.now()}.png`;
+            link.href = tempCanvas.toDataURL('image/png');
+            link.click();
+            badge.innerText = "📸 फोटो सेव हो गई!";
+            setTimeout(() => { badge.innerText = aiReady ? "✨ सिनेमैटिक DSLR चालू" : "⚡ कैमरा चालू"; }, 2000);
+        });
 
-retryBtn.addEventListener('click', startCamera);
+        function getBaseFilter() {
+            const sat = colorSlider.value;
+            const warm = parseInt(rampSlider.value);
+            const sepia = warm > 0 ? warm * 0.4 : 0;
+            const hue = warm < 0 ? warm * 0.5 : 0;
+            return `contrast(114%) saturate(${sat}%) brightness(106%) sepia(${sepia}%) hue-rotate(${hue}deg)`;
+        }
 
-flashBtn.addEventListener('click', async () => {
-  if (!currentStream) return;
-  const videoTrack = currentStream.getVideoTracks()[0];
-  const capabilities = videoTrack.getCapabilities ? videoTrack.getCapabilities() : {};
+        function initAI() {
+            if (typeof SelfieSegmentation === 'undefined') {
+                setTimeout(initAI, 500);
+                return;
+            }
 
-  if (!capabilities.torch) {
-    alert('इस कैमरे में फ्लैश लाइट उपलब्ध नहीं है।');
-    return;
-  }
+            segmenter = new SelfieSegmentation({
+                locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/${file}`
+            });
+            segmenter.setOptions({ modelSelection: 1 });
 
-  try {
-    flashOn = !flashOn;
-    await videoTrack.applyConstraints({ advanced: [{ torch: flashOn }] });
-    updateFlashUI();
-  } catch (err) {
-    flashOn = false;
-    updateFlashUI();
-    alert('फ्लैश चालू करने में समस्या आई।');
-  }
-});
+            segmenter.onResults((results) => {
+                if (!aiReady) {
+                    aiReady = true;
+                    canvas.style.display = 'block';
+                    video.style.display = 'none';
+                    badge.innerText = "✨ सिनेमैटिक DSLR चालू";
+                }
 
-function updateFlashUI() {
-  flashBtn.innerText = flashOn ? '🔦 Flash: ON' : '🔦 Flash: OFF';
-  flashBtn.classList.toggle('active', flashOn);
-}
+                const w = canvas.width;
+                const h = canvas.height;
+                const blurVal = blurSlider.value;
+                const glowVal = glowSlider.value / 100;
 
-switchBtn.addEventListener('click', () => {
-  facingMode = facingMode === 'environment' ? 'user' : 'environment';
-  switchBtn.innerText = facingMode === 'environment' ? '🔄 Rear Camera' : '🤳 Front Camera';
-  startCamera();
-});
+                ctx.save();
+                ctx.clearRect(0, 0, w, h);
 
-function updateLabels() {
-  document.getElementById('blurVal').innerText = blurSlider.value;
-  document.getElementById('satVal').innerText = satSlider.value;
-  document.getElementById('sharpVal').innerText = sharpSlider.value;
-  document.getElementById('tempVal').innerText = tempSlider.value;
+                // 1. बैकग्राउंड लेयर (DSLR बोकेह ब्लर + वाइब्रेंट रंग)
+                ctx.filter = `blur(${blurVal}px) ${getBaseFilter()}`;
+                ctx.drawImage(results.image, 0, 0, w, h);
+                ctx.filter = 'none';
 
-  const s = sharpSlider.value / 100;
-  const center = 1 + 4 * s;
-  const edge = -s;
-  document.getElementById('sharpMatrix').setAttribute('kernelMatrix', `0 ${edge} 0 ${edge} ${center} ${edge} 0 ${edge} 0`);
-}
+                // 2. व्यक्ति (Subject) को अलग निकालना
+                personCtx.save();
+                personCtx.clearRect(0, 0, w, h);
+                personCtx.drawImage(results.segmentationMask, 0, 0, w, h);
+                personCtx.globalCompositeOperation = 'source-in';
+                personCtx.filter = `${getBaseFilter()} url(#sharpFilter)`;
+                personCtx.drawImage(results.image, 0, 0, w, h);
+                personCtx.restore();
 
-[blurSlider, satSlider, sharpSlider, tempSlider].forEach(el => el.addEventListener('input', updateLabels));
+                // 3. साफ व्यक्ति को ब्लर बैकग्राउंड के ऊपर रखना
+                ctx.drawImage(personCanvas, 0, 0);
 
-resetBtn.addEventListener('click', () => {
-  blurSlider.value = 12;
-  satSlider.value = 135;
-  sharpSlider.value = 25;
-  tempSlider.value = 10;
-  updateLabels();
-});
+                // 4. सिनेमैटिक स्किन स्मूथिंग और सॉफ्ट ग्लो (फोटो जैसा निखार)
+                if (glowVal > 0) {
+                    ctx.globalCompositeOperation = 'screen';
+                    ctx.globalAlpha = glowVal * 0.35;
+                    ctx.filter = 'blur(8px) brightness(115%)';
+                    ctx.drawImage(personCanvas, 0, 0);
+                }
 
-function renderLoop() {
-  if (video.readyState === video.HAVE_ENOUGH_DATA) {
-    const w = canvas.width;
-    const h = canvas.height;
-    const blur = parseInt(blurSlider.value);
-    const sat = satSlider.value;
-    const temp = parseInt(tempSlider.value);
+                ctx.restore();
+            });
+        }
 
-    // जब ब्लर चालू हो तो AI से व्यक्ति और बैकग्राउंड अलग करें
-    if (blur > 0 && selfieSegmentation && !isSegmenting) {
-      isSegmenting = true;
-      selfieSegmentation.send({ image: video }).catch(() => { isSegmenting = false; });
-    }
+        async function processLoop() {
+            if (video.readyState >= 2 && segmenter) {
+                await segmenter.send({ image: video });
+            }
+            requestAnimationFrame(processLoop);
+        }
 
-    ctx.save();
-    if (blur > 0 && latestMask) {
-      // 1. पहले पूरे बैकग्राउंड को ब्लर करके बनाएं
-      ctx.filter = `blur(${blur}px) saturate(${sat}%)`;
-      ctx.drawImage(video, 0, 0, w, h);
-      ctx.filter = 'none';
-
-      // 2. मास्क के किनारों को हल्का स्मूथ (Feather) करें ताकि कटा हुआ न लगे
-      maskCtx.clearRect(0, 0, w, h);
-      maskCtx.filter = 'blur(4px)';
-      maskCtx.drawImage(latestMask, 0, 0, w, h);
-      maskCtx.filter = 'none';
-
-      // 3. व्यक्ति (Subject) को साफ़ और शार्प काटकर अलग करें
-      personCtx.clearRect(0, 0, w, h);
-      personCtx.globalCompositeOperation = 'source-over';
-      personCtx.drawImage(maskCanvas, 0, 0, w, h);
-      personCtx.globalCompositeOperation = 'source-in';
-      personCtx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
-      personCtx.drawImage(video, 0, 0, w, h);
-      personCtx.filter = 'none';
-
-      // 4. ब्लर बैकग्राउंड के ऊपर साफ़ व्यक्ति को रखें
-      ctx.drawImage(personCanvas, 0, 0, w, h);
-    } else if (blur > 0 && !latestMask) {
-      // जब तक AI मॉडल पहली बार लोड हो रहा है, तब तक स्मूथ रेडियल विग्नेट ब्लर (बिना कटी लाइन के)
-      ctx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
-      ctx.drawImage(video, 0, 0, w, h);
-      ctx.filter = 'none';
-
-      personCtx.clearRect(0, 0, w, h);
-      personCtx.filter = `blur(${blur}px) saturate(${sat}%)`;
-      personCtx.drawImage(video, 0, 0, w, h);
-      personCtx.filter = 'none';
-
-      // बीच का हिस्सा पारदर्शी रखने वाला सॉफ्ट ग्रेडिएंट मास्क
-      personCtx.globalCompositeOperation = 'destination-out';
-      const grad = personCtx.createRadialGradient(w/2, h/2, Math.min(w,h)*0.22, w/2, h/2, Math.max(w,h)*0.55);
-      grad.addColorStop(0, 'rgba(0,0,0,1)');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      personCtx.fillStyle = grad;
-      personCtx.fillRect(0, 0, w, h);
-      personCtx.globalCompositeOperation = 'source-over';
-
-      ctx.drawImage(personCanvas, 0, 0, w, h);
-    } else {
-      // ब्लर 0 होने पर सामान्य साफ़ वीडियो
-      ctx.filter = `saturate(${sat}%) contrast(106%) url(#sharpFilter)`;
-      ctx.drawImage(video, 0, 0, w, h);
-    }
-    ctx.restore();
-
-    // चैनल रैंप (Warm / Cool टोन)
-    if (temp !== 0) {
-      ctx.fillStyle = temp > 0 
-        ? `rgba(255, 160, 0, ${temp / 250})` 
-        : `rgba(0, 150, 255, ${Math.abs(temp) / 250})`;
-      ctx.fillRect(0, 0, w, h);
-    }
-  }
-  requestAnimationFrame(renderLoop);
-}
-
-captureBtn.addEventListener('click', () => {
-  const link = document.createElement('a');
-  link.download = `DSLR_Photo_${Date.now()}.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
-});
-
-recordBtn.addEventListener('click', () => {
-  if (!isRecording) {
-    startRecording();
-  } else {
-    stopRecording();
-  }
-});
-
-function startRecording() {
-  recordedChunks = [];
-  const canvasStream = canvas.captureStream(30);
-  if (currentStream && currentStream.getAudioTracks().length > 0) {
-    canvasStream.addTrack(currentStream.getAudioTracks()[0]);
-  }
-
-  let options = { mimeType: 'video/webm;codecs=vp9' };
-  if (!MediaRecorder.isTypeSupported(options.mimeType)) {
-    options = { mimeType: 'video/webm' };
-  }
-
-  try {
-    mediaRecorder = new MediaRecorder(canvasStream, options);
-  } catch (e) {
-    mediaRecorder = new MediaRecorder(canvasStream);
-  }
-
-  mediaRecorder.ondataavailable = (e) => {
-    if (e.data.size > 0) recordedChunks.push(e.data);
-  };
-
-  mediaRecorder.onstop = () => {
-    const blob = new Blob(recordedChunks, { type: 'video/webm' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `DSLR_Video_${Date.now()}.webm`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  mediaRecorder.start();
-  isRecording = true;
-  recordBtn.classList.add('recording');
-
-  seconds = 0;
-  recTimer.style.display = 'block';
-  recTimer.innerText = '🔴 00:00';
-  timerInterval = setInterval(() => {
-    seconds++;
-    const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
-    const secs = String(seconds % 60).padStart(2, '0');
-    recTimer.innerText = `🔴 ${mins}:${secs}`;
-  }, 1000);
-}
-
-function stopRecording() {
-  if (mediaRecorder && isRecording) {
-    mediaRecorder.stop();
-    isRecording = false;
-    recordBtn.classList.remove('recording');
-    clearInterval(timerInterval);
-    recTimer.style.display = 'none';
-  }
-}
-
-initAI();
-updateLabels();
-startCamera();
-</script>
+        startCamera();
+    </script>
 </body>
 </html>
